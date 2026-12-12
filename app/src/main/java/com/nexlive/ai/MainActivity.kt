@@ -19,6 +19,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var voiceRate: SeekBar
     private lateinit var providerSpinner: Spinner
     private lateinit var apiKey: EditText
+    private lateinit var modelInput: EditText
     private lateinit var messageInput: EditText
     private var speakingReady = false
     private var demoRunning = false
@@ -125,14 +126,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }, LinearLayout.LayoutParams(0, dp(50), 1f).apply { marginStart = dp(6) })
         content.addView(actions)
 
-        section(content, "PROVEDOR DE IA", "Conecte um serviço para versões futuras")
+        section(content, "PROVEDOR DE IA", "Escolha o serviço e conecte sua própria chave")
         val aiCard = card()
         aiCard.orientation = LinearLayout.VERTICAL
         aiCard.setPadding(dp(14), dp(12), dp(14), dp(14))
 
         providerSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
-                listOf("Escolha um provedor", "OpenAI", "Claude (Anthropic)", "Google Gemini", "Groq", "OpenRouter", "DeepSeek", "Mistral", "Ollama (local)", "Outro compatível"))
+                listOf("Escolha um provedor", "OpenAI", "Claude (Anthropic)", "Google Gemini", "Groq", "OpenRouter", "DeepSeek", "Mistral"))
         }
         aiCard.addView(fieldLabel("PROVEDOR"))
         aiCard.addView(providerSpinner, matchWrap())
@@ -142,20 +143,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         aiCard.addView(apiKey, matchWrap())
 
         aiCard.addView(fieldLabel("MODELO (OPCIONAL)"))
-        val model = edit("Ex.: modelo que deseja usar", false)
-        aiCard.addView(model, matchWrap())
+        modelInput = edit("Vazio = usar modelo padrão", false)
+        aiCard.addView(modelInput, matchWrap())
 
-        aiCard.addView(actionButton("TESTAR CONFIGURAÇÃO", true) {
+        aiCard.addView(actionButton("TESTAR CONEXÃO COM A IA", true) {
             val selected = providerSpinner.selectedItem.toString()
-            when {
-                selected == "Escolha um provedor" -> toast("Escolha um provedor primeiro.")
-                selected != "Ollama (local)" && apiKey.text.isBlank() -> toast("Informe a chave de API.")
-                else -> toast("Esta beta ainda não conecta aos provedores.")
-            }
+            val key = apiKey.text.toString().trim()
+            if (selected == "Escolha um provedor") toast("Escolha um provedor primeiro.")
+            else if (key.isBlank()) toast("Informe sua chave de API.")
+            else requestAi("Responda apenas: conexão funcionando!", true)
         }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(12) })
 
         aiCard.addView(TextView(this).apply {
-            text = "Modo demonstração: ainda não conecta aos provedores. Sua chave não é salva nem enviada."
+            text = "Conexão direta com a API oficial. A chave fica somente na memória enquanto o app estiver aberto; não a publique nem compartilhe."
             textSize = 11f
             setTextColor(muted)
             setLineSpacing(dp(2).toFloat(), 1f)
@@ -176,7 +176,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         voiceCard.addView(voiceRate, matchWrap())
         content.addView(voiceCard, matchWrap())
 
-        section(content, "CHAT DE DEMONSTRAÇÃO", "Converse com o apresentador virtual")
+        section(content, "CHAT COM IA", "As mensagens serão respondidas pelo provedor selecionado")
         val chatCard = card()
         chatCard.orientation = LinearLayout.VERTICAL
         chatCard.setPadding(dp(12), dp(8), dp(12), dp(12))
@@ -199,7 +199,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         content.addView(composer)
 
         content.addView(TextView(this).apply {
-            text = "ESTÚDIO LOCAL • NÃO INICIA NEM TRANSMITE LIVE NO TIKTOK"
+            text = "CHAT COM IA • NÃO INICIA NEM TRANSMITE LIVE NO TIKTOK"
             setTextColor(muted)
             textSize = 10f
             letterSpacing = 0.03f
@@ -289,10 +289,42 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (message.isNotEmpty()) {
             addMessage("Você", message, false)
             messageInput.setText("")
-            val reply = offlineReply(message)
-            addMessage("NexLive", reply, true)
-            speak(reply)
+            val selected = providerSpinner.selectedItem.toString()
+            if (selected == "Escolha um provedor") {
+                val reply = offlineReply(message)
+                addMessage("NexLive", reply, true)
+                speak(reply)
+            } else if (apiKey.text.isBlank()) {
+                addMessage("NexLive", "Informe a chave de API para eu responder usando $selected.", true)
+            } else {
+                requestAi(message, false)
+            }
         }
+    }
+
+    private fun requestAi(prompt: String, isTest: Boolean) {
+        val provider = providerSpinner.selectedItem.toString()
+        val key = apiKey.text.toString().trim()
+        val model = modelInput.text.toString().trim()
+        status.text = "●  Conectando com $provider..."
+        Thread {
+            try {
+                val answer = AiClient.ask(provider, key, model, prompt)
+                runOnUiThread {
+                    status.text = "●  IA conectada: $provider"
+                    addMessage("NexLive • $provider", answer, true)
+                    if (!isTest) speak(answer)
+                    else toast("Conexão funcionando! A IA respondeu no chat.")
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    status.text = "●  Falha na conexão"
+                    val reason = e.message ?: "Erro desconhecido"
+                    addMessage("NexLive • erro", reason, true)
+                    toast(reason.take(180))
+                }
+            }
+        }.start()
     }
 
     private fun offlineReply(message: String): String {
