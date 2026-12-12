@@ -192,8 +192,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         messageInput = edit("Escreva um comentário...", false)
         messageInput.imeOptions = EditorInfo.IME_ACTION_SEND
         composer.addView(messageInput, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginEnd = dp(8) })
-        val send = actionButton("ENVIAR", true) { sendMessage() }
-        composer.addView(send, LinearLayout.LayoutParams(dp(96), dp(52)))
+        composer.addView(actionButton("ENVIAR", true) { sendMessage() }, LinearLayout.LayoutParams(dp(96), dp(52)))
         messageInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEND) { sendMessage(); true } else false
         }
@@ -207,7 +206,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             gravity = Gravity.CENTER
             setPadding(dp(4), dp(14), dp(4), dp(4))
         })
-
         setContentView(root)
     }
 
@@ -242,7 +240,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         setHintTextColor(muted)
         setTextColor(white)
         textSize = 14f
-        singleLine = true
+        setSingleLine(true)
         minHeight = dp(48)
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(12), dp(8), dp(12), dp(8))
