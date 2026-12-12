@@ -62,7 +62,6 @@ object AiClient {
 
     private fun gemini(key: String, model: String, prompt: String): String {
         val encodedModel = URLEncoder.encode(model, "UTF-8")
-        val encodedKey = URLEncoder.encode(key, "UTF-8")
         val body = JSONObject().put(
             "contents",
             JSONArray().put(JSONObject().put(
@@ -70,8 +69,8 @@ object AiClient {
             ))
         )
         val response = request(
-            "https://generativelanguage.googleapis.com/v1beta/models/$encodedModel:generateContent?key=$encodedKey",
-            null, body, emptyMap()
+            "https://generativelanguage.googleapis.com/v1beta/models/$encodedModel:generateContent",
+            null, body, mapOf("x-goog-api-key" to key)
         )
         return response.getJSONArray("candidates").getJSONObject(0)
             .getJSONObject("content").getJSONArray("parts").getJSONObject(0)
